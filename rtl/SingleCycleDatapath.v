@@ -60,7 +60,7 @@ output [2:0] debug_ALUControl
         .RegWrite(RegWrite),
         .ALUSrc(ALUSrc),
         .MemWrite(MemWrite),
-        .MemtoReg(MemtoReg),
+        .MemToReg(MemtoReg),
         .Branch(Branch),
         .Jump(Jump),
         .ALUOp(ALUOp),
