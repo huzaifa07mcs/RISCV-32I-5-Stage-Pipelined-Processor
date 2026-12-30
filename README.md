@@ -1,292 +1,123 @@
-# RV32I 5-Stage Pipelined Processor
+<div align="center">
 
-A 32-bit single-core RISC-V (RV32I subset) processor implemented from scratch in Verilog HDL — designed, verified, and pipelined incrementally following a professional RTL development workflow: specification → implementation → testbench → simulation → integration.
+# Five-stage RISC-V processor
 
-The project was built in two phases: a functionally verified single-cycle processor, followed by its conversion into a classic five-stage pipelined processor with data forwarding, hazard detection, load-use stalling, and predict-not-taken branch handling.
+**A 32-bit Verilog core with operand forwarding, load-use interlocks and branch recovery**
 
----
+![ISA](https://img.shields.io/badge/RV32I-12_instructions-214469)
+![RTL](https://img.shields.io/badge/RTL-Verilog-166b79)
+![Simulation](https://img.shields.io/badge/XSim-40%2F40_pipeline_checks-16734a)
 
-## Table of Contents
-- [Highlights](#highlights)
-- [Processor Specifications](#processor-specifications)
-- [Supported Instructions](#supported-instructions)
-- [Pipeline Architecture](#pipeline-architecture)
-- [Hazard Handling](#hazard-handling)
-- [RTL Schematic](#rtl-schematic)
-- [Repository Structure](#repository-structure)
-- [Development Workflow](#development-workflow)
-- [Module Status](#module-status)
-- [Verification](#verification)
-- [Simulation Results Summary](#simulation-results-summary)
-- [Waveforms](#waveforms)
-- [Future Work](#future-work)
-- [Tools](#tools)
-- [License](#license)
+[Run the simulation](#run-the-simulation) · [Trace a hazard](#trace-a-hazard) · [Verification](#verification) · [RTL schematic](RTL%20Schematic.png)
 
----
+</div>
 
-## Highlights
-- Complete RV32I subset datapath, built and verified module-by-module before integration
-- Two working, independently verified processors in one repo: single-cycle (reference) and 5-stage pipelined (active)
-- Full hazard handling: data forwarding, load-use stall detection, and control hazard flushing
-- Predict-not-taken branch resolution in the EX stage
-- Every module backed by a written specification and a self-checking testbench
-- End-to-end verification against a hand-traced test program, with cycle-accurate simulation metrics
+Follow a program from instruction fetch to register writeback. The [pipelined core](rtl/PipelinedTop.v) overlaps five instructions and resolves dependencies in hardware. A [single-cycle design](rtl/SingleCycleTop.v) provides a simpler way to follow the same datapath operations.
 
----
+## Architecture
 
-## Processor Specifications
-
-| Feature | Specification |
-| :--- | :--- |
-| **ISA** | RV32I (Subset) |
-| **Architecture** | Single-Core |
-| **Pipeline** | 5-Stage (IF, ID, EX, MEM, WB) |
-| **Data Width** | 32-bit |
-| **Address Width** | 32-bit |
-| **Register File** | 32 × 32-bit, x0 hardwired to zero |
-| **Memory** | Word-addressable, byte-semantics preserved |
-| **Endianness** | Little Endian |
-| **Clock** | Single clock domain |
-| **Reset** | Synchronous, active-high |
-| **Branch Strategy** | Predict-Not-Taken, EX-stage resolution |
-| **Language** | Verilog HDL |
-| **Simulation Tool** | Xilinx Vivado (XSim) |
-
----
-
-## Supported Instructions
-
-| Type | Instructions |
-| :--- | :--- |
-| **R-Type** | ADD, SUB, AND, OR, XOR, SLT |
-| **I-Type** | ADDI, LW |
-| **S-Type** | SW |
-| **B-Type** | BEQ, BNE |
-| **J-Type** | JAL |
-
----
-
-## Pipeline Architecture
-
-| Stage | Description |
-| :--- | :--- |
-| **IF** | Instruction Fetch — PC-driven instruction memory read |
-| **ID** | Instruction Decode — register read, immediate generation, control decode |
-| **EX** | Execute — ALU operation, branch/jump target resolution |
-| **MEM** | Memory Access — load/store to data memory |
-| **WB** | Write Back — result written to the register file |
-
-Pipeline registers (IF/ID, ID/EX, EX/MEM, MEM/WB) carry data and control signals between stages, with support for stalling and flushing.
-
----
-
-## Hazard Handling
-
-| Mechanism | Purpose |
-| :--- | :--- |
-| **Forwarding Unit** | Resolves RAW data hazards by forwarding EX/MEM and MEM/WB results directly into the EX stage, avoiding unnecessary stalls |
-| **Hazard Detection Unit** | Detects load-use hazards (an instruction using data from an immediately preceding LW) and stalls IF/ID for one cycle |
-| **Branch Handling** | Predict-not-taken; branches and jumps resolve in EX, and a taken outcome flushes IF/ID and ID/EX (2-cycle misprediction penalty) |
-
----
-
-## RTL Schematic
-
-Synthesized schematic of the pipelined datapath:
-
-![RTL Schematic](RTL%20Schematic.png)
-
----
-
-## Repository Structure
-
-```text
-RISCV-32I-5-Stage-Pipelined-Processor/
-│
-├── docs/                                   Module and system-level specifications
-│   ├── Specification.md
-│   ├── SingleCycle_Datapath_Specification.md
-│   ├── Datapath_Pipelined_Specification.md
-│   ├── PC_Specification.md
-│   ├── InstructionMemory_Specification.md
-│   ├── DataMemory_Specification.md
-│   ├── RegisterFile_Specification.md
-│   ├── ImmediateGenerator_Specification.md
-│   ├── ALU_Specification.md
-│   ├── ALUControl_Specification.md
-│   ├── MainControl_Specification.md
-│   ├── IF-ID_Specification.md
-│   ├── ID_EX_SPECIFICATION.md
-│   ├── EX-MEM_Specification.md
-│   ├── MEM-WB_Specification.md
-│   ├── Forwarding_Unit_Specification.md
-│   └── HazardDetectionUnit_Specification.md
-│
-├── rtl/                                    Verilog source (single-cycle + pipelined)
-│   ├── ALU.v
-│   ├── ALUControl.v
-│   ├── DataMemory.v
-│   ├── EX_MEM.v
-│   ├── Forwarding_Unit.v
-│   ├── HazardDetectionUnit.v
-│   ├── ID_EX.v
-│   ├── IF_ID.v
-│   ├── ImmGen.v
-│   ├── InstructionMemory.v
-│   ├── MEM_WB.v
-│   ├── MainControl.v
-│   ├── PC.v
-│   ├── PipelinedDatapath.v
-│   ├── PipelinedTop.v
-│   ├── RegisterFile.v
-│   ├── SingleCycleDatapath.v
-│   └── SingleCycleTop.v
-│
-├── tb/                                     Self-checking testbenches
-│   ├── tb_ALU.v
-│   ├── tb_ALUControl.v
-│   ├── tb_DataMemory.v
-│   ├── tb_EX_MEM.v
-│   ├── tb_Forwarding_Unit.v
-│   ├── tb_Hazard_Detection_Unit.v
-│   ├── tb_ID_EX.v
-│   ├── tb_IF_ID.v
-│   ├── tb_ImmGen.v
-│   ├── tb_InstructionMemory.v
-│   ├── tb_MEM_WB.v
-│   ├── tb_MainControl.v
-│   ├── tb_PC.v
-│   ├── tb_PipelinedTop.v
-│   ├── tb_RegisterFile.v
-│   └── tb_SinglecycleTop.v
-│
-├── Test Programs/                          Assembled test programs (hex + listings)
-│   ├── Single_Cycle_Hex.mem
-│   ├── Pipelined_Hex.mem
-│   ├── Single-Cycle_Test_Instructions.md
-│   └── Pipelined_Test_Instructions.md
-│
-├── Verification Results/                   Simulation logs, metrics, and waveforms
-│   ├── Simulation Test Results.md
-│   ├── Execution Results.png
-│   ├── Waveform 1.png
-│   ├── Waveform 2.png
-│   ├── Waveform 3.png
-│   ├── Waveform 4.png
-│   └── Full Waveform.wcfg
-│
-├── RTL Schematic.png
-└── README.md
+```mermaid
+flowchart LR
+    F["IF · Fetch"] -->|IF/ID| D["ID · Decode"]
+    D -->|ID/EX| E["EX · ALU & branch"]
+    E -->|EX/MEM| M["MEM · Load & store"]
+    M -->|MEM/WB| W["WB · Writeback"]
+    M -. bypass .-> E
+    W -. bypass .-> E
+    E -. redirect PC .-> F
 ```
 
----
+| Component | Implementation |
+| --- | --- |
+| [Datapath](rtl/PipelinedDatapath.v) | In-order execution with four pipeline registers |
+| [Register file](rtl/RegisterFile.v) | 32 integer registers, with `x0` fixed at zero |
+| [Instruction memory](rtl/InstructionMemory.v) | Separate program image loaded from `program.mem` |
+| [Data memory](rtl/DataMemory.v) | 256 × 32 bits by default, synchronous writes and combinational reads |
+| [Control](rtl/MainControl.v) | Sequential fetch until a taken branch or jump redirects the PC in EX |
 
+The core implements a **subset of RV32I**. The [test program](Test%20Programs/Pipelined_Test_Instructions.md) uses these 12 instructions.
 
-## Development Workflow
+| Arithmetic and logic | Memory | Control flow |
+| --- | --- | --- |
+| `ADD` `SUB` `ADDI` `AND` `OR` `XOR` `SLT` | `LW` `SW` | `BEQ` `BNE` `JAL` |
 
-Every module in this project was built following the same disciplined flow:
+## Run the simulation
 
-1. **Specify** — write the module spec (purpose, ports, behavior, edge cases) before writing any RTL
-2. **Implement** — write the Verilog RTL
-3. **Test** — write a self-checking testbench (no manual waveform inspection required to pass/fail)
-4. **Simulate** — run functional simulation in Vivado XSim
-5. **Verify** — confirm expected behavior against the spec
-6. **Fix** — debug and correct any issues found
-7. **Integrate** — commit the verified module and integrate into the datapath
+From the repository root, use PowerShell with Vivado's `xvlog`, `xelab` and `xsim` on PATH. Use a fresh simulation directory to keep generated files separate from the RTL. These commands use Vivado 2019.1.
 
-This mirrors a real hardware development flow rather than a single "write everything, debug at the end" pass.
+```powershell
+New-Item -ItemType Directory sim | Out-Null
+Copy-Item 'Test Programs/Pipelined_Hex.mem' sim/program.mem
+Push-Location sim
+$rtl = (Get-ChildItem ../rtl -Filter '*.v' | Where-Object { $_.Name -notlike 'Single*' }).FullName
+xvlog @rtl ../tb/tb_PipelinedTop.v
+xelab --timescale 1ns/1ps tb_riscv_top -s demo
+@('run 6 us', 'quit') | Set-Content -Encoding ascii limit.tcl
+xsim demo -tclbatch limit.tcl
+Pop-Location
+```
 
----
+Look for **ALL 40 CHECKS PASSED** in the transcript. The [testbench](tb/tb_PipelinedTop.v) checks the machine state after 500 cycles. The final branch loops forever and the clock keeps running, so use a bounded run in the GUI too.
 
-## Module Status
+## Trace a hazard
 
-| Module | Spec | RTL | Testbench | Simulation | Status |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| **Program Counter** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **Instruction Memory** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **Register File** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **Immediate Generator** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **ALU** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **ALU Control** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **Main Control** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **Data Memory** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **Single-Cycle Datapath** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **IF/ID Register** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **ID/EX Register** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **EX/MEM Register** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **MEM/WB Register** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **Forwarding Unit** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **Hazard Detection Unit** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **Pipelined Datapath** | ✅ | ✅ | ✅ | ✅ | Complete |
-| **Full Processor Integration** | ✅ | ✅ | — | ✅ | Complete |
+Open the [waveform configuration](Verification%20Results/Full%20Waveform.wcfg) in XSim and follow these two instruction pairs by PC.
 
----
+**1. Forward an ALU result without stalling**
+
+```asm
+# PC 0x20
+add x9, x1, x2     # 5 + 10 = 15
+sub x10, x9, x3    # consumes 15 immediately
+```
+
+The [forwarding unit](rtl/Forwarding_Unit.v) selects the newer EX/MEM result for the first operand of `sub`. Watch `debug_ForwardA` for `10`. A matching MEM/WB result has lower priority (`01`).
+
+**2. Wait one cycle for a load**
+
+```asm
+# PC 0x5c
+lw  x22, 4(x0)     # byte address 4 selects word 1
+sub x23, x22, x2   # 5 - 10 = -5
+```
+
+The loaded value arrives too late for the next EX cycle. The [hazard detector](rtl/HazardDetectionUnit.v) asserts `debug_stall` for one cycle, holding the PC and IF/ID while inserting a bubble into ID/EX. Forwarding then supplies the value.
+
+For a taken branch or `JAL`, watch `debug_flush`. The core discards both younger instructions and restarts fetch at the target. `JAL` also saves PC + 4.
 
 ## Verification
 
-The complete pipelined processor was verified against a comprehensive RISC-V test program exercising every supported instruction, load-use hazards, forwarding chains, taken and not-taken branches, and jumps.
+| XSim 2019.1 run | Observed result | Scope |
+| --- | --- | --- |
+| [Pipeline](tb/tb_PipelinedTop.v) | **40/40 passed** | Final values of x1–x31 and nine memory words |
+| [Data memory](tb/tb_DataMemory.v) | **9/9 passed** | Read/write behavior, boundary access and address aliasing |
+| [Single cycle](tb/tb_SinglecycleTop.v) | Completed at 515 ns | Trace only, using [its own image](Test%20Programs/Single_Cycle_Hex.mem) as `program.mem` |
 
-**Verified instructions:** `ADDI` `ADD` `SUB` `AND` `OR` `XOR` `SLT` `LW` `SW` `BEQ` `BNE` `JAL`
+### Why the memory index matters
 
-**Verified functionality:**
-- Correct PC update, including stall behavior
-- Correct instruction fetch, decode, and register read/write
-- Correct immediate generation across all instruction formats
-- Correct ALU operation and forwarding across dependent instructions
-- Correct load-use hazard detection and single-cycle stalling
-- Correct data memory read/write
-- Correct write-back path, including the JAL link-register override (PC + 4)
-- Correct branch resolution (BEQ/BNE), both taken and not-taken
-- Correct jump handling with pipeline flush
-- Correct steady-state behavior at the program's end-of-execution self-loop
+The ALU produces byte addresses. In the default 1 KiB memory, bits `[9:2]` select the word. Byte addresses 0 and 256 must reach words 0 and 64. The earlier `[7:0]` index sent both accesses to word 0. The regression checks both the destination and the original value at word 0.
 
-Full cycle-by-cycle results and final register/memory state comparison are documented in `Verification Results/Simulation Test Results.md`.
+Run the memory test from the repository root with the same tools.
 
----
+```powershell
+xvlog rtl/DataMemory.v tb/tb_DataMemory.v
+xelab --timescale 1ns/1ps tb_DataMemory -s memory_test
+xsim memory_test -runall
+```
 
-## Simulation Results Summary
+These directed tests cover the supplied programs. Full ISA conformance, misaligned access traps and FPGA timing are outside their scope. The memory index assumes the default depth.
 
-| Metric | Value |
-| :--- | :--- |
-| **Total Executed Cycles** | 113 |
-| **Total Register Writes** | 71 |
-| **Total Data Memory Writes** | 9 |
-| **Control Hazards Evaluated (Branches/Jumps)** | 9 |
-| **Hazard Stalls** | 11 |
-| **Pipeline Flushes** | 7 |
-| **Result** | All checks passed — program execution verified correct against hand-traced expected state |
+<details>
+<summary>Archived waveforms and design notes</summary>
 
----
+[Waveform 1](Verification%20Results/Waveform%201.png) · [Waveform 2](Verification%20Results/Waveform%202.png) · [Waveform 3](Verification%20Results/Waveform%203.png) · [Waveform 4](Verification%20Results/Waveform%204.png)
 
-## Waveforms
+[Execution capture](Verification%20Results/Execution%20Results.png) · [Module specifications](docs/) · [Earlier simulation report](Verification%20Results/Simulation%20Test%20Results.md)
 
-Captured from Vivado XSim, showing PC progression, pipeline register contents, forwarding signals, and stall/flush activity:
+The earlier report uses a different cycle count and stopping condition. The current 500-cycle window includes repeated execution of the final branch. Its cycle count cannot be used directly as a program performance measurement.
 
-Console execution log:
-![Execution Results](Verification%20Results/Execution%20Results.png)
-
-Pipeline waveforms:
-![Waveform 1](Verification%20Results/Waveform%201.png)
-![Waveform 2](Verification%20Results/Waveform%202.png)
-![Waveform 3](Verification%20Results/Waveform%203.png)
-![Waveform 4](Verification%20Results/Waveform%204.png)
-
-The full signal configuration is available in `Verification Results/Full Waveform.wcfg` — open it in Vivado's waveform viewer to reproduce this exact signal layout.
-
----
-
----
-
-## Tools
-
-- **Verilog HDL** — RTL implementation
-- **Xilinx Vivado (XSim)** — simulation and synthesis
-- **RARS** — RISC-V assembler used to assemble and cross-check test programs
-- **Git / GitHub** — version control, with incremental commits per module
-
----
+</details>
 
 ## License
 
-This project was developed for learning, educational, and portfolio purposes.
+This educational project has no license file. Contact the author for reuse permissions.
