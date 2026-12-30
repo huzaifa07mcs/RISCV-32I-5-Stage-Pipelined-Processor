@@ -114,8 +114,8 @@ initial begin
 
     #10;
 
-    // Test 7: Address 255
-    address = 255;
+    // Test 7: Last aligned word (byte address 1020)
+    address = 1020;
     write_data = 32'd22;
     write_enable = 1;
 
@@ -129,6 +129,25 @@ initial begin
         $display("TEST7 FAIL read_data = %0d", read_data);
 
     #10;
+
+    // Addresses 0 and 256 must not alias. Check the word index as well.
+    address = 256;
+    write_data = 32'd33;
+    write_enable = 1;
+    @(posedge clk);
+    write_enable <= 0;
+    #1;
+    if (read_data !== 32'd33 || DUT.mem[64] !== 32'd33)
+        $display("TEST8 FAIL: byte address 256 must select word 64");
+    else
+        $display("TEST8 PASS");
+
+    address = 0;
+    #1;
+    if (read_data !== 32'd11)
+        $display("TEST9 FAIL: write at byte address 256 changed word 0");
+    else
+        $display("TEST9 PASS");
 
     $finish;
 

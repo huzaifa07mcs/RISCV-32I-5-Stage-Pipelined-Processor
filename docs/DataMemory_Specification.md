@@ -16,9 +16,7 @@ It supports:
 
 A combinational read is required for a **single-cycle processor** because the data loaded by an `LW` instruction must be available within the same clock cycle so it can pass through the write-back mux and be written into the register file before the next rising clock edge.
 
-The module treats the input address as a **word index** into the memory array. Since the memory depth is 256 words, only the lower 8 bits (`address[7:0]`) are used to index the memory.
-
-No byte-to-word address conversion is performed inside this module because this project uses a **word-addressable** memory model.
+The ALU supplies a byte address. In the default 256-word memory, bits 9 through 2 select the word. Aligned addresses 0, 4 and 1020 select words 0, 1 and 255. The core does not trap misaligned or out-of-range accesses. Higher address bits are ignored.
 
 ---
 
@@ -27,7 +25,7 @@ No byte-to-word address conversion is performed inside this module because this 
 | Signal | Width | Description |
 |---------|------:|-------------|
 | `clk` | 1 | System clock used for synchronous write |
-| `address` | 32 | Memory address input (only `address[7:0]` is used as the word index) |
+| `address` | 32 | Memory address input (only `address[9:2]` is used as the word index) |
 | `write_data` | 32 | Data to be written into memory |
 | `write_enable` | 1 | Enables memory write (`MemWrite` from Main Control) |
 
@@ -140,8 +138,8 @@ The following functionality is verified using a self-checking Verilog testbench.
 - Write to one address and verify another address is unaffected.
 - Verify that memory is not modified when `write_enable = 0`.
 - Read an unwritten memory location (returns the initialized value of `0`).
-- Verify correct operation at boundary addresses (`0` and `255`).
-- Perform multiple sequential writes and verify each stored value independently.
+- Verify correct operation at aligned byte addresses (`0` and `1020`).
+- Check that byte addresses 0 and 256 access different words, even though their low eight bits match.
 
 ---
 

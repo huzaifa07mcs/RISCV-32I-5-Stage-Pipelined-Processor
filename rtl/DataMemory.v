@@ -18,8 +18,8 @@ end
 
 always @(posedge clk) begin
     if (write_enable)
-        mem[address[7:0]] <= write_data;
+        mem[address[9:2]] <= write_data;
 end
-assign read_data = mem[address[7:0]];
+assign read_data = mem[address[9:2]];
 
 endmodule
